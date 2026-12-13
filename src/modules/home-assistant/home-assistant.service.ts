@@ -9,8 +9,10 @@ import {
   createLongLivedTokenAuth,
   subscribeEntityStates,
   type Connection,
+  type HassEntityState,
   type HassEntityStates,
 } from 'home-assistant-js-websocket';
+import { createStateUpdate, ensureWebSocket } from './home-assistant.helpers.js';
 
 @Injectable()
 export class HomeAssistantService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -35,28 +37,8 @@ export class HomeAssistantService implements OnApplicationBootstrap, OnModuleDes
 
     if (!token) throw new Error('Отсутствует токен HA');
 
-    const states = await this.haRestService.getStates();
-
-    if (states.length) {
-      await this.statusModel.bulkWrite(states.map((state) => ({
-        updateOne: {
-          filter: { entity_id: state.entity_id },
-          update: { $set: state },
-          upsert: true,
-        },
-      })));
-
-      states.forEach(state => this.saved.set(state.entity_id, state))
-    }
-
-    if (typeof globalThis.WebSocket === 'undefined') {
-      const { WebSocket } = await import('ws');
-      Object.defineProperty(globalThis, 'WebSocket', {
-        value: WebSocket,
-        writable: true,
-        configurable: true,
-      });
-    }
+    await this.saveInitialStates();
+    await ensureWebSocket();
 
     const auth = createLongLivedTokenAuth(url, token);
     this.connection = await createConnection({ auth });
@@ -65,6 +47,21 @@ export class HomeAssistantService implements OnApplicationBootstrap, OnModuleDes
       this.pending = entities;
       this.startWriting();
     });
+  }
+
+  private async saveInitialStates(): Promise<void> {
+    const states = await this.haRestService.getStates();
+    if (!states.length) return;
+
+    const updates = states.map((state) => ({
+      updateOne: {
+        filter: { entity_id: state.entity_id },
+        update: { $set: state },
+        upsert: true,
+      },
+    }));
+    await this.statusModel.bulkWrite(updates);
+    states.forEach((state) => this.saved.set(state.entity_id, state));
   }
 
   private startWriting(): void {
@@ -87,61 +84,48 @@ export class HomeAssistantService implements OnApplicationBootstrap, OnModuleDes
     const snapshot = this.pending;
     if (!snapshot) return;
 
-    await this.saveChangestoDB(snapshot);
+    await this.saveChangedStates(snapshot);
     if (this.pending === snapshot) {
       this.pending = undefined;
     }
   }
 
-  private async saveChangestoDB(snapshot: HassEntityStates): Promise<void> {
-    const changed = Object.values(snapshot).filter((entity) => {
-      const prevEntity = this.saved.get(entity.entity_id);
-      const isDifferentState = prevEntity?.state !== entity.state;
-      const isDifferentAttributes = !isDeepStrictEqual(prevEntity?.attributes, entity.attributes);
+  private hasStateChanged(entity: HassEntityState): boolean {
+    const previous = this.saved.get(entity.entity_id);
+    return (
+      !previous ||
+      previous.state !== entity.state ||
+      !isDeepStrictEqual(previous.attributes, entity.attributes)
+    );
+  }
 
-      return !prevEntity || isDifferentState || isDifferentAttributes;
-    });
+  private async fetchReportTimes(): Promise<Map<string, Date>> {
+    const states = await this.haRestService.getStates();
+    return new Map(states.map((state) => [state.entity_id, state.last_reported]));
+  }
 
+  private async saveChangedStates(snapshot: HassEntityStates): Promise<void> {
+    const changed = Object.values(snapshot).filter((entity) => this.hasStateChanged(entity));
     if (!changed.length) return;
 
-    const reported = new Map<string, Date>();
-
-    if (changed.some(entity => !this.saved.has(entity.entity_id))) {
-      const states = await this.haRestService.getStates();
-      states.forEach(state => reported.set(state.entity_id, state.last_reported));
-    }
-
-    const writable = changed.filter(entity =>
-      this.saved.has(entity.entity_id) || reported.has(entity.entity_id));
+    const hasNewEntities = changed.some((entity) => !this.saved.has(entity.entity_id));
+    const reported = hasNewEntities ? await this.fetchReportTimes() : undefined;
+    const writable = changed.filter(
+      (entity) => this.saved.has(entity.entity_id) || reported?.has(entity.entity_id),
+    );
 
     if (!writable.length) return;
 
-    const updates = writable.map((entity) => {
-      const lastReported = reported.get(entity.entity_id);
-      return {
-        updateOne: {
-          filter: { entity_id: entity.entity_id },
-          update: {
-            $set: {
-              state: entity.state,
-              attributes: entity.attributes,
-              context: entity.context,
-              last_changed: entity.last_changed,
-              last_updated: entity.last_updated,
-              ...(lastReported && { last_reported: lastReported }),
-            },
-          },
-          upsert: true,
-        },
-      };
-    });
+    const updates = writable.map((entity) =>
+      createStateUpdate(entity, reported?.get(entity.entity_id)),
+    );
     try {
       await this.statusModel.bulkWrite(updates);
     } catch (error) {
-      writable.forEach(entity => this.saved.delete(entity.entity_id));
+      writable.forEach((entity) => this.saved.delete(entity.entity_id));
       throw error;
     }
-    writable.forEach(entity => this.saved.set(entity.entity_id, entity));
+    writable.forEach((entity) => this.saved.set(entity.entity_id, entity));
   }
 
   async onModuleDestroy(): Promise<void> {
