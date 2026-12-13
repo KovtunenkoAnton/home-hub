@@ -1,8 +1,6 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Schema as MongooseSchema } from 'mongoose';
 
-export type HaEntityStateDocument = HaEntityState & Document;
-
 @Schema({ _id: false })
 class HaContext {
   @Prop({ type: String, required: true })
