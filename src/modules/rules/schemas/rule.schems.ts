@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
-import { Schema as MongooseSchema, Document } from 'mongoose';
+import { Document } from 'mongoose';
 import { ERuleActionType } from "../../../constants.js";
 
 export type RuleDocument = Rule & Document;

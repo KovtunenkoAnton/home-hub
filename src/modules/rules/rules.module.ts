@@ -7,6 +7,7 @@ import { RulesService } from "./rules.service.js";
 @Module({
     imports: [MongooseModule.forFeature([{ name: Rule.name, schema: RuleSchema }])],
     controllers: [RulesController],
-    providers: [RulesService]
+    providers: [RulesService],
+    exports: [RulesService],
 })
 export class RulesModule {}
