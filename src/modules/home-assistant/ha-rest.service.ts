@@ -25,6 +25,11 @@ export class HaRestService {
     return entityStates.parse(await this.request('/api/states'));
   }
 
+  async getState(entityId: string): Promise<string> {
+    const state = await this.request('/api/states/' + encodeURIComponent(entityId));
+    return z.object({ state: z.string() }).parse(state).state;
+  }
+
   private async request(path: string): Promise<unknown> {
     const token = process.env.HOME_ASSISTANT_TOKEN?.trim();
     if (!token) {
