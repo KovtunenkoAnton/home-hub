@@ -17,3 +17,9 @@ export const entryRuleSchema = z.object({
         entityId,
     })
 });
+
+export const ruleResponseSchema = entryRuleSchema.extend({
+    _id: z.string(),
+    id: z.string().optional(),
+    __v: z.int().optional(),
+});

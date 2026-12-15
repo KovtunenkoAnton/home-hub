@@ -6,6 +6,10 @@ import { validate } from "../../app.helpers.js";
 import { entryRuleSchema } from "./rule.validation.js";
 import { matchesTrigger } from "./matches-trigger.js";
 
+interface RulesListQuery {
+    enabled?: boolean;
+}
+
 @Injectable()
 export class RulesService implements OnModuleInit {
     private readonly activeBySensor = new Map<string, Rule[]>();
@@ -38,5 +42,9 @@ export class RulesService implements OnModuleInit {
         const saved = await newRule.save();
         this.indexRule(saved);
         return saved;
+    }
+
+    list({ enabled }: RulesListQuery = {}): Promise<Rule[]> {
+        return this.ruleModel.find(enabled === undefined ? {} : { enabled }).exec();
     }
 }
