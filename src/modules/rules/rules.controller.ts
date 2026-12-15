@@ -1,14 +1,15 @@
-import { Body, Controller, Get, ParseBoolPipe, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseBoolPipe, Post, Put, Query } from "@nestjs/common";
+import { IsObjectIdPipe } from "@nestjs/mongoose";
 import { RulesService } from "./rules.service.js";
 import { Rule } from "./schemas/rule.schems.js";
-import { ApiBody, ApiOkResponse, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiBody, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ruleResponseSchema } from './rule.validation.js';
 
 @Controller('rules')
 export class RulesController {
-    constructor (
+    constructor(
         private readonly rulesService: RulesService
-    ) {}
+    ) { }
 
     @Get()
     @ApiOperation({ summary: 'Получение списка правил' })
@@ -40,7 +41,20 @@ export class RulesController {
             },
         },
     })
-    async createRule (@Body() rule: Omit<Rule, 'id'>): Promise<Rule> {
+    async createRule(@Body() rule: Omit<Rule, 'id'>): Promise<Rule> {
         return this.rulesService.create(rule);
+    }
+
+    @ApiOperation({ summary: 'Изменить статус правила' })
+    @Put(':id')
+    @ApiBody({ schema: { type: 'object', required: ['status'], properties: { status: { type: 'boolean' } } } })
+    @ApiOkResponse({ description: 'Статус правила сохранён' })
+    @ApiBadRequestResponse({ description: 'Некорректный идентификатор или статус правила' })
+    @ApiNotFoundResponse({ description: 'Правило не найдено' })
+    async updateStatus(
+        @Param('id', IsObjectIdPipe) id: string,
+        @Body('status', ParseBoolPipe) status: boolean,
+    ): Promise<void> {
+        await this.rulesService.update(id, status);
     }
 }
