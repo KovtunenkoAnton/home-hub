@@ -17,10 +17,6 @@ const entityStates = z.array(z.object({
 
 @Injectable()
 export class HaRestService {
-  async getStatus(): Promise<{ message: string }> {
-    return z.object({ message: z.string() }).passthrough().parse(await this.request('/api/'));
-  }
-
   async getStates() {
     return entityStates.parse(await this.request('/api/states'));
   }
