@@ -13,7 +13,7 @@ interface RulesListQuery {
 @Injectable()
 export class RulesService implements OnModuleInit {
     private readonly activeBySensor = new Map<string, Map<string, Rule>>();
-    private readonly pendingUpdates = new Map<string, Promise<Rule>>();
+    private readonly pendingWrites = new Map<string, Promise<unknown>>();
 
     constructor(
         @InjectModel(Rule.name) private ruleModel: Model<RuleDocument>
@@ -24,12 +24,12 @@ export class RulesService implements OnModuleInit {
         for (const rule of rules) this.indexRule(rule);
     }
 
-    private indexRule(rule: RuleDocument): void {
+    private indexRule(rule: RuleDocument, active = rule.enabled): void {
         const entityId = rule.trigger?.entityId;
         if (!entityId) return;
         const rules = this.activeBySensor.get(entityId) ?? new Map<string, Rule>();
         const id = rule._id.toHexString();
-        if (rule.enabled) rules.set(id, rule);
+        if (active) rules.set(id, rule);
         else rules.delete(id);
 
         if (rules.size) this.activeBySensor.set(entityId, rules);
@@ -54,26 +54,35 @@ export class RulesService implements OnModuleInit {
         return await this.ruleModel.find(enabled === undefined ? {} : { enabled });
     }
 
-    async update(id: string, status: boolean): Promise<Rule> {
-        // Keep writes and index updates in the same order for concurrent requests on one rule.
+    private async enqueueWrite<T>(id: string, write: (key: string) => Promise<T>): Promise<T> {
         const key = id.toLowerCase();
-        const previous = this.pendingUpdates.get(key);
-        const write = () => this.saveStatus(key, status);
-        const pending = previous ? previous.then(write, write) : write();
-        this.pendingUpdates.set(key, pending);
+        const previous = this.pendingWrites.get(key);
+        const run = () => write(key);
+        const pending = previous ? previous.then(run, run) : run();
+        this.pendingWrites.set(key, pending);
         try {
             return await pending;
         } finally {
-            if (this.pendingUpdates.get(key) === pending) this.pendingUpdates.delete(key);
+            if (this.pendingWrites.get(key) === pending) this.pendingWrites.delete(key);
         }
     }
 
-    private async saveStatus(id: string, status: boolean): Promise<Rule> {
-        const rule = await this.ruleModel.findByIdAndUpdate(
-            id, { $set: { enabled: status } }, { returnDocument: 'after' },
-        );
-        if (!rule) throw new NotFoundException('Правило не найдено');
-        this.indexRule(rule);
-        return rule;
+    update(id: string, status: boolean): Promise<Rule> {
+        return this.enqueueWrite(id, async key => {
+            const rule = await this.ruleModel.findByIdAndUpdate(
+                key, { $set: { enabled: status } }, { returnDocument: 'after' },
+            );
+            if (!rule) throw new NotFoundException('Правило не найдено');
+            this.indexRule(rule);
+            return rule;
+        });
+    }
+
+    delete(id: string): Promise<void> {
+        return this.enqueueWrite(id, async key => {
+            const rule = await this.ruleModel.findByIdAndDelete(key);
+            if (!rule) throw new NotFoundException('Правило не найдено');
+            this.indexRule(rule, false);
+        });
     }
 }

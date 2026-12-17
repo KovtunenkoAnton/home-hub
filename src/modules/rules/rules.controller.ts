@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseBoolPipe, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseBoolPipe, Post, Put, Query } from "@nestjs/common";
 import { IsObjectIdPipe } from "@nestjs/mongoose";
 import { RulesService } from "./rules.service.js";
 import { Rule } from "./schemas/rule.schems.js";
@@ -56,5 +56,14 @@ export class RulesController {
         @Body('status', ParseBoolPipe) status: boolean,
     ): Promise<void> {
         await this.rulesService.update(id, status);
+    }
+
+    @ApiOperation({ summary: 'Удаление правила' })
+    @Delete(':id')
+    @ApiOkResponse({ description: 'Правило удалено' })
+    @ApiBadRequestResponse({ description: 'Некорректный идентификатор' })
+    @ApiNotFoundResponse({ description: 'Правило не найдено' })
+    async deleteRule(@Param('id', IsObjectIdPipe) id: string): Promise<void> {
+        await this.rulesService.delete(id);
     }
 }
