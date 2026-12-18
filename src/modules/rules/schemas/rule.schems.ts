@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Document } from 'mongoose';
-import { ERuleActionType } from "../../../constants.js";
+import { ERuleActionType, ERuleTriggerType } from "../../../enums.js";
 
 export type RuleDocument = Rule & Document;
 
@@ -9,11 +9,16 @@ class RuleTrigger {
     @Prop({ type: String, required: true })
     entityId!: string;
 
-    @Prop({ type: String, required: true })
-    type!: 'crossesAbove' | 'crossesBelow';
+    @Prop({ type: String, required: true, enum: Object.values(ERuleTriggerType) })
+    type!: ERuleTriggerType;
 
-    @Prop({ type: Number, required: true })
-    threshold!: number;
+    @Prop({
+        type: Number,
+        required(this: RuleTrigger) {
+            return this.type === ERuleTriggerType.CrossesAbove || this.type === ERuleTriggerType.CrossesBelow;
+        },
+    })
+    threshold?: number;
 }
 
 @Schema({ _id: false })

@@ -4,6 +4,7 @@ import { RulesService } from "./rules.service.js";
 import { Rule } from "./schemas/rule.schems.js";
 import { ApiBadRequestResponse, ApiBody, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ruleResponseSchema } from './rule.validation.js';
+import { ERuleTriggerType } from "../../enums.js";
 
 @Controller('rules')
 export class RulesController {
@@ -31,7 +32,7 @@ export class RulesController {
                 enabled: true,
                 trigger: {
                     entityId: 'input_number.bedroom_temperature',
-                    type: 'crossesAbove',
+                    type: ERuleTriggerType.CrossesAbove,
                     threshold: 26,
                 },
                 action: {

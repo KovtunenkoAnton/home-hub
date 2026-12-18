@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { callService, type Connection, type StateChangedEvent } from 'home-assistant-js-websocket';
-import { ERuleActionType } from '../../constants.js';
+import { ERuleActionType } from '../../enums.js';
 import { HaRestService } from './ha-rest.service.js';
 import { entryRuleSchema } from '../rules/rule.validation.js';
 import { RulesService } from '../rules/rules.service.js';
