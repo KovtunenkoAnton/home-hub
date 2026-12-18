@@ -12,7 +12,7 @@ interface RulesListQuery {
 
 @Injectable()
 export class RulesService implements OnModuleInit {
-    private readonly activeBySensor = new Map<string, Map<string, Rule>>();
+    private readonly activeBySensor = new Map<string, Map<string, RuleDocument>>();
     private readonly pendingWrites = new Map<string, Promise<unknown>>();
 
     constructor(
@@ -27,7 +27,7 @@ export class RulesService implements OnModuleInit {
     private indexRule(rule: RuleDocument, active = rule.enabled): void {
         const entityId = rule.trigger?.entityId;
         if (!entityId) return;
-        const rules = this.activeBySensor.get(entityId) ?? new Map<string, Rule>();
+        const rules = this.activeBySensor.get(entityId) ?? new Map<string, RuleDocument>();
         const id = rule._id.toHexString();
         if (active) rules.set(id, rule);
         else rules.delete(id);
@@ -36,7 +36,7 @@ export class RulesService implements OnModuleInit {
         else this.activeBySensor.delete(entityId);
     }
 
-    matchStateChange(entityId: string, before?: string, after?: string): Rule[] {
+    matchStateChange(entityId: string, before?: string, after?: string): RuleDocument[] {
         const rules = this.activeBySensor.get(entityId);
         if (!rules) return [];
         return [...rules.values()].filter(rule => matchesTrigger(rule.trigger, before, after));
