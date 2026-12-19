@@ -3,7 +3,11 @@
 
 Home Hub
 
-## Project setup
+## Вход в демо
+
+Задайте `DEMO_USERNAME` и `DEMO_PASSWORD` в локальном `.env.local` или в Variables сервиса Home Hub на Railway. Оба значения обязательны при запуске. Для демопароля можно использовать вывод `openssl rand -hex 24`.
+
+При открытии `/docs` браузер запросит логин и пароль оператора. Те же данные нужны для запросов к API, например `curl -u demo http://localhost:3000/rules` для пользователя `demo`. Для Railway healthcheck используйте `GET /` — этот маршрут открыт. Для удалённого входа используйте HTTPS или SSH-туннель.
 
 
 ## Compile and run the project
