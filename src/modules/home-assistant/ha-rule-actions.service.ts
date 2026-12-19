@@ -18,28 +18,25 @@ export class HaRuleActionsService {
 
   private readonly logger = new Logger(HaRuleActionsService.name);
   private actionQueue: Promise<void> = Promise.resolve();
-  private unsubscribe?: () => Promise<void>;
   private stopping = false;
 
-  async subscribe(connection: Connection): Promise<void> {
-    this.unsubscribe = await connection.subscribeEvents<StateChangedEvent>(({ data }) => {
-      if (this.stopping) return;
-      const before = data.old_state?.state;
-      const after = data.new_state?.state;
-      const matches = this.rulesService.matchStateChange(data.entity_id, before, after);
-      if (!matches.length) return;
+  handleStateChange(connection: Connection, data: StateChangedEvent['data']): void {
+    if (this.stopping) return;
+    const before = data.old_state?.state;
+    const after = data.new_state?.state;
+    const matches = this.rulesService.matchStateChange(data.entity_id, before, after);
+    if (!matches.length) return;
 
-      matches.forEach(rule => {
-        this.logger.log(
-          `Сработало правило «${rule.name}»: ${data.entity_id} ${before} → ${after}`,
-        );
-        this.actionQueue = this.actionQueue
-          .then(() => this.executeAndRecord(connection, rule))
-          .catch((error: unknown) => {
-            this.logger.error(`Не удалось записать результат правила «${rule.name}»`, error);
-          });
-      });
-    }, 'state_changed');
+    matches.forEach(rule => {
+      this.logger.log(
+        `Сработало правило «${rule.name}»: ${data.entity_id} ${before} → ${after}`,
+      );
+      this.actionQueue = this.actionQueue
+        .then(() => this.executeAndRecord(connection, rule))
+        .catch((error: unknown) => {
+          this.logger.error(`Не удалось записать результат правила «${rule.name}»`, error);
+        });
+    });
   }
 
   private async executeAndRecord(connection: Connection, rule: RuleDocument): Promise<void> {
@@ -81,11 +78,8 @@ export class HaRuleActionsService {
     this.stopping = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const unsubscribe = this.unsubscribe?.().catch((error: unknown) => {
-        this.logger.warn('Не удалось отписаться от событий HA', error);
-      });
       await Promise.race([
-        Promise.all([unsubscribe, this.actionQueue]),
+        this.actionQueue,
         new Promise<void>((resolve) => {
           timer = setTimeout(() => {
             this.logger.warn('HA не ответил за 5 секунд при остановке. Закрываю соединение.');

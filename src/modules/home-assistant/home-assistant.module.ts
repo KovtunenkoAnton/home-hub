@@ -8,11 +8,13 @@ import { HomeAssistantService } from './home-assistant.service.js';
 import { MongooseModule } from '@nestjs/mongoose';
 import { HaEntityState, HaEntityStateSchema } from './schemas/ha-status.schema.js';
 
+import { MqttStatePublisher } from '../mqtt/mqtt-state-publisher.js';
+
 @Module({
   imports: [RulesModule, AutomationLogsModule, MongooseModule.forFeature([{
     name: HaEntityState.name, schema: HaEntityStateSchema
   }])],
-  providers: [HaRestService, HaStateSyncService, HaRuleActionsService, HomeAssistantService],
+  providers: [MqttStatePublisher, HaRestService, HaStateSyncService, HaRuleActionsService, HomeAssistantService],
   exports: [HaRestService],
 })
 export class HomeAssistantModule {}
