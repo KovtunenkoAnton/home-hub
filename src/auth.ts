@@ -1,18 +1,18 @@
 import type { RequestHandler } from 'express';
 import basicAuth from 'express-basic-auth';
 
-export function createDemoAuth(
+export function createAuth(
   username?: string,
   password?: string,
 ): RequestHandler {
   if (!username || !password) {
-    throw new Error('Для запуска нужны DEMO_USERNAME и DEMO_PASSWORD');
+    throw new Error('Для запуска нужны ADMIN_USERNAME и ADMIN_PASSWORD');
   }
 
   const authenticate = basicAuth({
     users: { [username]: password },
     challenge: true,
-    realm: 'Home Hub Demo',
+    realm: 'Home Hub',
   });
 
   return (req, res, next) => {

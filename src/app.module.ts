@@ -3,7 +3,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { DevicesModule } from './modules/home-assistant/devices/devices.module.js';
+import { DevicesModule } from './modules/devices/devices.module.js';
 import { HomeAssistantModule } from './modules/home-assistant/home-assistant.module.js';
 import { RulesModule } from './modules/rules/rules.module.js';
 

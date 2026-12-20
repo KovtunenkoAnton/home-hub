@@ -1,5 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { HaRestService } from '../ha-rest.service.js';
+import { HaRestService } from '../home-assistant/ha-rest.service.js';
 
 @Injectable()
 export class Devices {

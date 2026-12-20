@@ -2,10 +2,10 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
-import { createDemoAuth } from './demo-auth.js';
+import { createAuth } from './auth.js';
 
 async function bootstrap() {
-  const authenticate = createDemoAuth(
+  const authenticate = createAuth(
     process.env.ADMIN_USERNAME,
     process.env.ADMIN_PASSWORD,
   );
