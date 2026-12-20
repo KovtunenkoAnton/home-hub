@@ -1,19 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
-const entityStates = z.array(z.object({
-  entity_id: z.string().min(1),
-  state: z.string(),
-  attributes: z.record(z.string(), z.unknown()),
-  last_changed: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
-  last_reported: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
-  last_updated: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
-  context: z.object({
-    id: z.string(),
-    parent_id: z.string().nullable(),
-    user_id: z.string().nullable(),
+const entityStates = z.array(
+  z.object({
+    entity_id: z.string().min(1),
+    state: z.string(),
+    attributes: z.record(z.string(), z.unknown()),
+    last_changed: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
+    last_reported: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
+    last_updated: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
+    context: z.object({
+      id: z.string(),
+      parent_id: z.string().nullable(),
+      user_id: z.string().nullable(),
+    }),
   }),
-}));
+);
 
 @Injectable()
 export class HaRestService {
@@ -22,7 +24,9 @@ export class HaRestService {
   }
 
   async getState(entityId: string): Promise<string> {
-    const state = await this.request('/api/states/' + encodeURIComponent(entityId));
+    const state = await this.request(
+      '/api/states/' + encodeURIComponent(entityId),
+    );
     return z.object({ state: z.string() }).parse(state).state;
   }
 

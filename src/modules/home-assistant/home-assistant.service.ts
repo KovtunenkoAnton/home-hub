@@ -1,4 +1,8 @@
-import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 import {
   createConnection,
   createLongLivedTokenAuth,
@@ -13,7 +17,9 @@ import { ensureWebSocket } from './home-assistant.helpers.js';
 import { MqttStatePublisher } from '../mqtt/mqtt-state-publisher.js';
 
 @Injectable()
-export class HomeAssistantService implements OnApplicationBootstrap, OnModuleDestroy {
+export class HomeAssistantService
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   constructor(
     private readonly mqtt: MqttStatePublisher,
     private readonly states: HaStateSyncService,
@@ -38,10 +44,11 @@ export class HomeAssistantService implements OnApplicationBootstrap, OnModuleDes
     this.connection = connection;
 
     try {
-      this.unsubscribeEvents = await connection.subscribeEvents<StateChangedEvent>((event) => {
-        this.ruleActions.handleStateChange(connection, event.data);
-        this.mqtt.publish(event);
-      }, 'state_changed');
+      this.unsubscribeEvents =
+        await connection.subscribeEvents<StateChangedEvent>((event) => {
+          this.ruleActions.handleStateChange(connection, event.data);
+          this.mqtt.publish(event);
+        }, 'state_changed');
       this.unsubscribeStates = subscribeEntityStates(connection, (entities) => {
         this.states.receiveSnapshot(entities);
       });

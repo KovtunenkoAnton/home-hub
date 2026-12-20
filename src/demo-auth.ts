@@ -1,7 +1,10 @@
 import type { RequestHandler } from 'express';
 import basicAuth from 'express-basic-auth';
 
-export function createDemoAuth(username?: string, password?: string): RequestHandler {
+export function createDemoAuth(
+  username?: string,
+  password?: string,
+): RequestHandler {
   if (!username || !password) {
     throw new Error('Для запуска нужны DEMO_USERNAME и DEMO_PASSWORD');
   }

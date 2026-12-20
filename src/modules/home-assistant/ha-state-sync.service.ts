@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { HassEntityState, HassEntityStates } from 'home-assistant-js-websocket';
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from 'home-assistant-js-websocket';
 import type { Model } from 'mongoose';
 import { isDeepStrictEqual } from 'node:util';
 import { HaRestService } from './ha-rest.service.js';
@@ -15,7 +18,10 @@ export class HaStateSyncService {
     private readonly statusModel: Model<HaEntityState>,
   ) {}
 
-  private readonly saved = new Map<string, Pick<HaEntityState, 'state' | 'attributes'>>();
+  private readonly saved = new Map<
+    string,
+    Pick<HaEntityState, 'state' | 'attributes'>
+  >();
   private pending?: HassEntityStates;
   private writing?: Promise<void>;
   private retry?: ReturnType<typeof setTimeout>;
@@ -38,18 +44,20 @@ export class HaStateSyncService {
 
   private startWriting(): void {
     if (this.writing || this.retry || this.stopping) return;
-    this.writing = this.flush().catch((error) => {
-      console.error('Не удалось сохранить состояния HA в БД', error);
-      if (!this.stopping) {
-        this.retry = setTimeout(() => {
-          this.retry = undefined;
-          this.startWriting();
-        }, 1000);
-      }
-    }).finally(() => {
-      this.writing = undefined;
-      if (this.pending) this.startWriting();
-    });
+    this.writing = this.flush()
+      .catch((error) => {
+        console.error('Не удалось сохранить состояния HA в БД', error);
+        if (!this.stopping) {
+          this.retry = setTimeout(() => {
+            this.retry = undefined;
+            this.startWriting();
+          }, 1000);
+        }
+      })
+      .finally(() => {
+        this.writing = undefined;
+        if (this.pending) this.startWriting();
+      });
   }
 
   private async flush(): Promise<void> {
@@ -73,17 +81,24 @@ export class HaStateSyncService {
 
   private async fetchReportTimes(): Promise<Map<string, Date>> {
     const states = await this.haRestService.getStates();
-    return new Map(states.map((state) => [state.entity_id, state.last_reported]));
+    return new Map(
+      states.map((state) => [state.entity_id, state.last_reported]),
+    );
   }
 
   private async saveChangedStates(snapshot: HassEntityStates): Promise<void> {
-    const changed = Object.values(snapshot).filter((entity) => this.hasStateChanged(entity));
+    const changed = Object.values(snapshot).filter((entity) =>
+      this.hasStateChanged(entity),
+    );
     if (!changed.length) return;
 
-    const hasNewEntities = changed.some((entity) => !this.saved.has(entity.entity_id));
+    const hasNewEntities = changed.some(
+      (entity) => !this.saved.has(entity.entity_id),
+    );
     const reported = hasNewEntities ? await this.fetchReportTimes() : undefined;
     const writable = changed.filter(
-      (entity) => this.saved.has(entity.entity_id) || reported?.has(entity.entity_id),
+      (entity) =>
+        this.saved.has(entity.entity_id) || reported?.has(entity.entity_id),
     );
 
     if (!writable.length) return;

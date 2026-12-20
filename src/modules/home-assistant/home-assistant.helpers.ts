@@ -9,9 +9,12 @@ export const ensureWebSocket = async (): Promise<void> => {
     writable: true,
     configurable: true,
   });
-}
+};
 
-export const createStateUpdate = (entity: HassEntityState, lastReported?: Date) => {
+export const createStateUpdate = (
+  entity: HassEntityState,
+  lastReported?: Date,
+) => {
   return {
     updateOne: {
       filter: { entity_id: entity.entity_id },
@@ -28,4 +31,4 @@ export const createStateUpdate = (entity: HassEntityState, lastReported?: Date) 
       upsert: true,
     },
   };
-}
+};

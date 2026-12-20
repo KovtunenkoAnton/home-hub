@@ -9,7 +9,10 @@ export class Devices {
     try {
       return await this.haRestService.getStates();
     } catch (cause) {
-      throw new ServiceUnavailableException('Не удалось получить состояния сущностей Home Assistant', { cause });
+      throw new ServiceUnavailableException(
+        'Не удалось получить состояния сущностей Home Assistant',
+        { cause },
+      );
     }
   }
 }

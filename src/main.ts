@@ -5,7 +5,10 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createDemoAuth } from './demo-auth.js';
 
 async function bootstrap() {
-  const authenticate = createDemoAuth(process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD);
+  const authenticate = createDemoAuth(
+    process.env.ADMIN_USERNAME,
+    process.env.ADMIN_PASSWORD,
+  );
   const app = await NestFactory.create(AppModule);
 
   app.use(authenticate);

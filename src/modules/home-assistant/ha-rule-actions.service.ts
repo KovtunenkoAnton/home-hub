@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { callService, type Connection, type StateChangedEvent } from 'home-assistant-js-websocket';
+import {
+  callService,
+  type Connection,
+  type StateChangedEvent,
+} from 'home-assistant-js-websocket';
 import { ERuleActionType } from '../../enums.js';
 import { HaRestService } from './ha-rest.service.js';
 import { entryRuleSchema } from '../rules/rule.validation.js';
@@ -20,32 +24,51 @@ export class HaRuleActionsService {
   private actionQueue: Promise<void> = Promise.resolve();
   private stopping = false;
 
-  handleStateChange(connection: Connection, data: StateChangedEvent['data']): void {
+  handleStateChange(
+    connection: Connection,
+    data: StateChangedEvent['data'],
+  ): void {
     if (this.stopping) return;
     const before = data.old_state?.state;
     const after = data.new_state?.state;
-    const matches = this.rulesService.matchStateChange(data.entity_id, before, after);
+    const matches = this.rulesService.matchStateChange(
+      data.entity_id,
+      before,
+      after,
+    );
     if (!matches.length) return;
 
-    matches.forEach(rule => {
+    matches.forEach((rule) => {
       this.logger.log(
         `Сработало правило «${rule.name}»: ${data.entity_id} ${before} → ${after}`,
       );
       this.actionQueue = this.actionQueue
         .then(() => this.executeAndRecord(connection, rule))
         .catch((error: unknown) => {
-          this.logger.error(`Не удалось записать результат правила «${rule.name}»`, error);
+          this.logger.error(
+            `Не удалось записать результат правила «${rule.name}»`,
+            error,
+          );
         });
     });
   }
 
-  private async executeAndRecord(connection: Connection, rule: RuleDocument): Promise<void> {
+  private async executeAndRecord(
+    connection: Connection,
+    rule: RuleDocument,
+  ): Promise<void> {
     let result: Pick<AutomationLog, 'status' | 'message'>;
     try {
       result = await this.executeRule(connection, rule);
     } catch (error) {
-      this.logger.error(`Ошибка команды правила «${rule.name}» (${rule.action?.entityId})`, error);
-      result = { status: 'failed', message: 'Не удалось выполнить действие правила' };
+      this.logger.error(
+        `Ошибка команды правила «${rule.name}» (${rule.action?.entityId})`,
+        error,
+      );
+      result = {
+        status: 'failed',
+        message: 'Не удалось выполнить действие правила',
+      };
     }
     await this.automationLogs.record({
       ...result,
@@ -63,15 +86,27 @@ export class HaRuleActionsService {
     const [domain] = action.entityId.split('.');
 
     const desiredState = action.type === ERuleActionType.TurnOn ? 'on' : 'off';
-    if (await this.haRestService.getState(action.entityId) === desiredState) {
-      this.logger.log(`Команда правила «${rule.name}» пропущена: ${action.entityId} уже в состоянии ${desiredState}`);
-      return { status: 'skipped', message: `${action.entityId} уже в состоянии ${desiredState}` };
+    if ((await this.haRestService.getState(action.entityId)) === desiredState) {
+      this.logger.log(
+        `Команда правила «${rule.name}» пропущена: ${action.entityId} уже в состоянии ${desiredState}`,
+      );
+      return {
+        status: 'skipped',
+        message: `${action.entityId} уже в состоянии ${desiredState}`,
+      };
     }
 
-    await callService(connection, domain, action.type, undefined, { entity_id: action.entityId });
+    await callService(connection, domain, action.type, undefined, {
+      entity_id: action.entityId,
+    });
 
-    this.logger.log(`HA подтвердил вызов ${domain}.${action.type} для ${action.entityId} по правилу «${rule.name}»`);
-    return { status: 'success', message: `HA подтвердил вызов ${domain}.${action.type} для ${action.entityId}` };
+    this.logger.log(
+      `HA подтвердил вызов ${domain}.${action.type} для ${action.entityId} по правилу «${rule.name}»`,
+    );
+    return {
+      status: 'success',
+      message: `HA подтвердил вызов ${domain}.${action.type} для ${action.entityId}`,
+    };
   }
 
   async stop(): Promise<void> {
@@ -82,7 +117,9 @@ export class HaRuleActionsService {
         this.actionQueue,
         new Promise<void>((resolve) => {
           timer = setTimeout(() => {
-            this.logger.warn('HA не ответил за 5 секунд при остановке. Закрываю соединение.');
+            this.logger.warn(
+              'HA не ответил за 5 секунд при остановке. Закрываю соединение.',
+            );
             resolve();
           }, 5000);
         }),

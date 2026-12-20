@@ -7,13 +7,22 @@ export function matchesTrigger(
   newState: string | null | undefined,
 ): boolean {
   if (trigger.type === ERuleTriggerType.TurnedOn) {
-    return oldState === EBinarySensorValue.Off && newState === EBinarySensorValue.On;
+    return (
+      oldState === EBinarySensorValue.Off && newState === EBinarySensorValue.On
+    );
   }
   if (trigger.type === ERuleTriggerType.TurnedOff) {
-    return oldState === EBinarySensorValue.On && newState === EBinarySensorValue.Off;
+    return (
+      oldState === EBinarySensorValue.On && newState === EBinarySensorValue.Off
+    );
   }
 
-  if (typeof trigger.threshold !== 'number' || !oldState?.trim() || !newState?.trim()) return false;
+  if (
+    typeof trigger.threshold !== 'number' ||
+    !oldState?.trim() ||
+    !newState?.trim()
+  )
+    return false;
 
   const before = Number(oldState);
   const after = Number(newState);
