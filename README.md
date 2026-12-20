@@ -1,37 +1,49 @@
+# Home Hub
 
-## Description
+Home Hub отслеживает состояния устройств в Home Assistant и выполняет правила автоматизации. Через REST API можно посмотреть устройства, настроить правила и проверить журнал их выполнения.
 
-Home Hub
+**Основной стек:** Node.js, TypeScript, NestJS, Swagger UI, MongoDB с Mongoose и MQTT-брокер Eclipse Mosquitto.
 
-## Вход в демо
+## Как взаимодействуют компоненты
 
-Задайте `DEMO_USERNAME` и `DEMO_PASSWORD` в локальном `.env.local` или в Variables сервиса Home Hub на Railway. Оба значения обязательны при запуске. Для демопароля можно использовать вывод `openssl rand -hex 24`.
-
-При открытии `/docs` браузер запросит логин и пароль оператора. Те же данные нужны для запросов к API, например `curl -u demo http://localhost:3000/rules` для пользователя `demo`. Для Railway healthcheck используйте `GET /` — этот маршрут открыт. Для удалённого входа используйте HTTPS или SSH-туннель.
-
-
-## Compile and run the project
-
-## События Home Assistant через MQTT
-
-Запустите локальный Mosquitto из корня проекта:
-
-```sh
-docker compose -f example/docker-compose.yaml up -d mosquitto
+```mermaid
+flowchart LR
+    Client["Клиент / Swagger UI"] -->|"HTTP Basic Auth"| Hub["Home Hub (NestJS)"]
+    HA["Home Assistant"] -->|"События устройств по WebSocket"| Hub
+    Hub -->|"Чтение состояний по REST, команды по WebSocket"| HA
+    Hub <-->|"Правила, состояния и журнал"| DB[(MongoDB)]
+    Hub -->|"Изменения состояний: homehub/state/#"| MQTT["Mosquitto"]
+    MQTT -->|"MQTT"| Subscriber["Подписчик"]
 ```
 
-Home Hub подключается к `mqtt://127.0.0.1:1883` при запуске. Для другого адреса задайте `MQTT_URL` в `.env.local`. В примере порт брокера опубликован на loopback-интерфейсе, подписка доступна без пароля.
+Когда состояние устройства меняется, Home Hub проверяет активные правила. При совпадении он выполняет действие через Home Assistant и записывает результат в MongoDB. Изменение состояния также публикуется в MQTT.
 
-При работающем Home Hub откройте подписку и измените состояние устройства в Home Assistant:
+## Локальный запуск
 
-```sh
-docker compose -f example/docker-compose.yaml exec mosquitto mosquitto_sub -t 'homehub/state/#' -v
-```
+Понадобятся Node.js 24, npm и Docker с Compose. Команды выполняйте из корня проекта.
 
-Например, включение света публикует в `homehub/state/light/living_room` сообщение:
+1. Запустите Home Assistant, MongoDB и Mosquitto:
 
-```json
-{"entity_id":"light.living_room","previous":"off","state":"on","time_fired":"2026-12-19T12:00:00Z"}
-```
+   ```bash
+   docker compose -f example/docker-compose.yaml up -d
+   ```
 
-Публикуются переходы значения состояния, включая появление и удаление сущности (отсутствующее значение передаётся как `null`). Изменения одних только атрибутов пропускаются. Доставка использует QoS 0 без сохранения последнего сообщения. При отключении брокера правила и запись состояний в MongoDB продолжают работать. Клиент переподключается автоматически, пропущенные события не воспроизводятся.
+2. Откройте [Home Assistant](http://127.0.0.1:8123). При первом запуске создайте пользователя, затем в разделе безопасности его профиля выпустите долгоживущий токен (Long-Lived Access Token).
+
+3. В файле `.env.local` в корне проекта задайте логин и пароль для Home Hub и вставьте токен Home Assistant. Для локального Compose адреса сервисов уже заданы в приложении по умолчанию.
+
+   ```dotenv
+   ADMIN_USERNAME=
+   ADMIN_PASSWORD=
+   HOME_ASSISTANT_TOKEN=<токен-из-Home-Assistant>
+   ```
+
+4. Установите зависимости, соберите приложение и запустите API:
+
+   ```bash
+   npm ci
+   npm run build
+   node --env-file=.env.local dist/main.js
+   ```
+
+5. Откройте [Swagger UI](http://127.0.0.1:3000/docs), войдите с `ADMIN_USERNAME` и `ADMIN_PASSWORD` и выполните `GET /devices`. Ответ со списком сущностей подтвердит подключение к Home Assistant.
